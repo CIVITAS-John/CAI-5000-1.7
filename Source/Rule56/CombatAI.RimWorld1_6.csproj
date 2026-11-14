@@ -103,7 +103,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="**\*.cs" />
+    <Compile Include="**\*.cs" Exclude="Behavior\**;obj\**;bin\**" />
     <None Include="**\*.xml" CopyToOutputDirectory="Never" />
   </ItemGroup>
 

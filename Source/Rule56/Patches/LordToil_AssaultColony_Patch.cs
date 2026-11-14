@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using CombatAI.Comps;
 using HarmonyLib;
@@ -98,6 +98,9 @@ namespace CombatAI.Patches
                     int c            = 0;
                     for (int i = 0; i < __instance.lord.ownedPawns.Count; i++)
                     {
+#if CAI_1_7
+                        if (!Behavior.BehaviorAuthority.CanDuty(__instance.lord.ownedPawns[i])) continue;
+#endif
                         int k = Rand.Range(0, taskForceNum + m);
                         if (k < m)
                         {

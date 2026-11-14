@@ -10,6 +10,11 @@ namespace CombatAI
 
         protected override Job TryGiveJob(Pawn pawn)
         {
+#if CAI_1_7
+            if (Behavior.BehaviorAuthority.Eligible(pawn) || Behavior.BehaviorAuthority.State(pawn) != null)
+                return Behavior.BehaviorController.ThinkJob(pawn);
+            if (!Behavior.BehaviorAuthority.CanTactical(pawn)) return null;
+#endif
             Verb verb = pawn.TryGetAttackVerb();
             if (verb == null || !verb.IsMeleeAttack)
             {

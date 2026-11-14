@@ -1,10 +1,10 @@
 # Proposed CAI behavior tree
 
-Status: design for approval, 2026-11-13. Implementation is reserved for GPT-6.1-Sol after confirmation. No gameplay code or installed mods have been changed.
+Status: approved for implementation, 2026-11-13. Initial implementation used Astra; remaining source implementation and review use GPT-6.1 Sol at the user's request. The user subsequently authorized builds. Native scene, carry, save/load, migration, and performance validation remain deferred; mod activation has not been changed. See [the validation record](AI-Behavior-Validation.md) for the baseline results and outstanding checks.
 
 CAI will absorb **Enemy Self Preservation**, **No One Left Behind**, and the scavenging behavior developed in **Lexie Chen**. The first two mods can then be retired; Lexie remains installed for its other features. The diagrams describe proposed behavior, not capabilities already present.
 
-**Design assumption: CAI is enabled and owns the combined behavior system.** Combat, self-preservation, evacuation, and scavenging are branches of one policy. Mission permissions, pawn capabilities, and player authority determine which branch applies. Lexie's scavenging controller is retired after a one-time migration; there is no runtime handoff back to it.
+**Design assumption: CAI is enabled and owns the combined behavior system.** Combat, self-preservation, evacuation, and scavenging are branches of one policy. Mission permissions, pawn capabilities, and player authority determine which branch applies. Lexie's scavenging code, definitions, and dedicated regression harness are removed entirely. CAI has no Lexie import bridge or runtime handoff. Saves containing old Lexie scavenging jobs, duties, or map-component records require the prior version or validation on a disposable copy; this revision does not provide a direct conversion.
 
 ## 1. Main tree — evaluate from top to bottom
 
@@ -149,7 +149,7 @@ Carry forward Lexie's finite collection window, partial-stack capacity, real inv
 
 Hostile raiders steal only when their mission permits theft; ordinary assaults do not silently become loot raids. Ruin scavenging begins only for explicitly recognized ordinary steal-capable assaults, preserving Lexie's RealRuins `AbandonedBase` distinction. Neutrals and allies must not take player-owned items, minified contents, or items in player storage. Forbidden flags and home areas are not reliable ownership. Player pawns never use this NPC theft branch.
 
-Default: **no panic looting and no new loot after withdrawal commitment**. This deliberately simplifies Lexie's current progress-gated panic pickup. Pawns retain what they already collected unless weight threatens evacuation. Equipment choice uses actual usable combat improvement, weapon compatibility, and replacement cost rather than price; unavailable CE ammo or forbidden gear makes an apparent upgrade ineligible.
+Default: **no panic looting and no new loot after withdrawal commitment**. This simplifies the progress-gated panic pickup in Lexie's former implementation. Pawns retain what they already collected unless weight threatens evacuation. Equipment choice uses actual usable combat improvement, weapon compatibility, and replacement cost rather than price; unavailable CE ammo or forbidden gear makes an apparent upgrade ineligible.
 
 ## 5. Scope and starting tuning
 
@@ -196,7 +196,7 @@ One action authority combines CAI tactics, scavenging, self-preservation, and co
 
 ## 7. Current state and evidence
 
-Paths are relative to this repository unless marked `Workshop`. Sibling files were actively changing during research; re-read their current implementation before coding. The design depends on the intended behavior and one-time migration contract, not those transient line numbers.
+Paths are relative to this repository unless marked `Workshop`. The evidence below records the original research; line numbers can change during implementation. Lexie's former scavenging module supplied the starting policy and has since been removed completely.
 
 | Evidence | Implication |
 |---|---|
@@ -207,8 +207,6 @@ Paths are relative to this repository unless marked `Workshop`. Sibling files we
 | `Source/Rule56/Patches/AttackTargetFinder_Patch.cs:1`; `Patches/PathFinder_Patch.cs:17` | Do not assume README target-selection or tactical-pathing claims already provide the proposed behavior. |
 | `Source/Rule56/CustomDuties/Pawn_CustomDutyTracker.cs:39`, `:243`; `Patches/LordToil_AssaultColony_Patch.cs:67` | Existing duty queue and recruitment need per-pawn ownership checks, including mixed groups. |
 | `Source/Rule56/SightGrid.cs:566`, `:708`; `Comps/ThingComp_CombatAI.cs:2561` | Keep decisions on main thread, use existing scan cadence, preserve saved control flags. |
-| `../Lexie Chen/Source/Scavenging/ScavengingUtility.cs`; `ScavengingJobs.cs`; `ScavengingState.cs`; `ScavengingPatches.cs` | Existing collection, needs, rescue, inventory, and saved-budget behavior provides the starting policy. Current work includes fitness checks, panic detours, and a guarded rescue driver. |
-| `../Lexie Chen/Source/Scavenging/ScavengingCombatCompatibility.cs:17`, `:33`, `:64` | Lexie currently suppresses CAI reactions/duties and whole-lord recruitment for controlled scavengers. Retire those patches when the behavior moves into CAI. |
 | `Workshop/3536586707/1.7/Patches/PatchInRescueBehavior.xml:10`, `:45`, `:65` | No One Left Behind adds rescue before steal/kidnap/panic/exit behavior. Its installed assembly uses vanilla `Kidnap` to carry same-faction downed pawns off-map. |
 | `Workshop/3547114006/1.7/Assemblies/EnemySelfPreservation.dll`, types `MUR_ESP.Pawn_PostApplyDamage`, `JobDriver_SelfPreservation` | Decompiled installed code: default pain trigger is 25%; it removes the pawn from its lord as incapacitated, starts `SelfPreservation`, then requests `PanicFlee`. Reimplement the intent without that false incapacity event or dependency. |
 | `LoadFolders.xml:7`; `Source/Rule56/CombatAI.RimWorld1_7.csproj:3`; `CombatAI.RimWorld1_6.csproj:6` | 1.7 loads shared 1.6 XML but uses .NET 10; 1.6 uses net472. New tree definitions and code must be version-isolated. |
@@ -227,7 +225,7 @@ Proposed types under `Source/Rule56/Behavior/`:
 - `BehaviorPolicy.Evaluate(BehaviorContext, BehaviorState)`: pure ordered policy; no `StartJob`, reservation, or state acquisition in queries.
 - `BehaviorController.TryApply(Pawn, BehaviorDecision)`: main-thread owner check, live target validation, reservation/job creation, and state transition. Recheck `loadID` and player authority immediately before interruption.
 - `MapComponent_BehaviorCoordinator`: bounded per-map observation cache and rescue claims, plus a small set of temporary escort/cover assignments. It does not become a second lord manager.
-- `BehaviorMigration`: one-time import of legacy scavenging records after save references resolve, with a saved migration version so records cannot be imported twice. Runtime ownership stays inside CAI; no optional controller-registration or reverse-handoff API is needed.
+- `BehaviorMigration`: detection and a bounded migration checkpoint for Enemy Self Preservation and No One Left Behind. It preserves native carrying and commits existing preservation/departure state to CAI withdrawal. It has no Lexie dependency or scavenging-state importer.
 
 An encounter begins on explicit acquisition of an eligible mission and ends on actual map departure, capture/recruitment, or cancellation of that mission after safe job cleanup. Its saved identity includes map ID, original lord ID when present, and acquisition tick. Losing or changing lords on the same map does not reset a committed withdrawal or collection allowance. Save/load and temporary despawn do not start new encounters. A world pawn returning for a later raid receives a fresh state only after the previous encounter ended and a new mission is acquired. Faction changes immediately disable incompatible theft/attack decisions; any carried patient is placed or transferred safely before stale ownership is released.
 
@@ -245,17 +243,17 @@ Tuning changes apply to future choices without cancelling a carried patient, cle
 2. **Add state, authority, and one selector.** Implement the context/decision/state contract. Audit all `StartJob`, `StopAll`, `ClearQueuedJobs`, and duty writers; route `OnScanFinished`, `JobGiver_DuckOrRetreat`, `CompTickRare` forced movement, mech return, mining interruption, aggro duties, sapper/escort starts, custom duty mutation, and assault recruitment through common guards. Keep scans working for pawns whose current action must be preserved. Block recruitment per pawn, not for an entire mixed lord.
 3. **Implement native self-preservation.** Add damage-triggered and staggered health reevaluation; save reasoned withdrawal separately from tactical fallback. Protect withdrawn pawns from duty refresh without falsely reporting them incapacitated. Preserve lord membership until actual native loss/exit handling; verify the lord counts/transition consequences explicitly. Add the panic rescue opportunity to the native mental tree only for eligible nonplayer pawns.
 4. **Implement companion evacuation.** Add reservation and approach/exit feasibility, urgent casualty prioritization, optional local covering assignment, and a carrying driver that replans internally. Reuse native world-pawn departure semantics; verify faction relations and patient recovery/death mid-job. Walking extraction only unless another departure type has a verified passenger-capable adapter.
-5. **Absorb Lexie's scavenging.** Add native mission selection, inventory/need jobs, finite budgets, bounded exploration, and equipment evaluation. Retire Lexie's scavenging duty rewrites, reaction suppression, exit detours, and state acquisition; retain its unrelated features. Import existing timestamps, withdrawal, and exploration allowance once without refreshing budgets, then mark legacy records migrated. Preserve active old jobs until completion or perform an explicit safe transition. Keep legacy Lexie job defs/drivers only as needed to load and finish old jobs; they must not create a second planner. Do not maintain a standalone scavenging fallback or runtime ownership handshake.
+5. **Absorb Lexie's scavenging.** Add native mission selection, inventory/need jobs, finite budgets, bounded exploration, and equipment evaluation. Remove Lexie's entire scavenging module, duty/job definitions, diagnostics, and dedicated regression harness; retain its unrelated features. Remove CAI's import bridge and import-only saved marker. Old Lexie jobs and state are not converted by this revision. Use a prior version to handle an affected save and validate any transition on a disposable copy. Do not maintain a standalone scavenging fallback or runtime ownership handshake.
 6. **Improve tactical action selection.** Fix current threat sampling, real flank direction, safer melee approach, target stability, focus distribution, and route/cell scoring. Limit small-group coordination to rescue, cover, and existing assault/escort tasks. Preserve CE reload/hunker, melee animations, player fog-aware pursuit, and mech command limits.
 7. **Settings and diagnostics.** Update `Settings.cs`, `CombatAIMod.cs`, and language entries for unified policy tuning. Add reason/owner/intent/target/deadline/failed-route debug fields and per-map decision/path-work counters. Migrate superseded behavior settings without resetting unrelated settings or player controls. Add one-time detection of old overlapping mods and clear migration status.
-8. **Migrate, validate, then retire the two mods.** Prepare a migration checkpoint while old job definitions are still available: finish or convert `SelfPreservation` jobs and convert existing panic/departure state to persistent CAI withdrawal. Do not redefine their JobDefs while installed. Prevent new legacy decisions during this bounded migration operation; this is not a supported runtime coexistence mode. Restart with Enemy Self Preservation and No One Left Behind disabled, then validate the unified CAI policy and save/load before uninstalling them. Native `Kidnap` jobs may finish unchanged. Lexie remains installed with its old scavenging planner retired. Produce Release assemblies only after checks pass.
+8. **Migrate, validate, then retire the two mods.** Prepare a migration checkpoint while old job definitions are still available: finish or convert `SelfPreservation` jobs and convert existing panic/departure state to persistent CAI withdrawal. Do not redefine their JobDefs while installed. Prevent new legacy decisions during this bounded migration operation; this is not a supported runtime coexistence mode. Restart with Enemy Self Preservation and No One Left Behind disabled, then validate the unified CAI policy and save/load before uninstalling them. Native `Kidnap` jobs may finish unchanged. Lexie remains installed for unrelated features, with no scavenging code or legacy definitions. Produce Release assemblies only after checks pass.
 
-The implementation and revisions will use **GPT-6.1-Sol**, as requested. Approval of this design also establishes the intended small cross-repository change to Lexie's scavenging module; filesystem permissions for that sibling may still require approval when implementation reaches it.
+Initial implementation used **Astra**; remaining implementation and review use **GPT-6.1 Sol**, following the user's later instruction. The user's follow-up explicitly requested complete retirement of Lexie's scavenging code, replacing the earlier plan to retain legacy jobs and import records.
 
 ## 10. Risks and decisions for this proposal
 
-- **Migration:** removing ESP while a save still contains its custom job can leave unresolved defs. The migration checkpoint must be made with both old assemblies present; a fresh-game test alone is insufficient. Preserve in-progress NOLB rescues and Lexie job references.
-- **Concurrent sibling work:** refresh Lexie's current code and regression expectations before migrating and retiring its scavenging controller. Do not overwrite unrelated changes.
+- **Migration:** removing ESP while a save still contains its custom job can leave unresolved defs. The migration checkpoint must be made with both old assemblies present; a fresh-game test alone is insufficient. Preserve in-progress NOLB rescues. Lexie scavenging definitions and serialized types are removed, so saves containing them are not covered by this checkpoint; retain the prior version and validate on disposable saves.
+- **Sibling scope:** remove only Lexie's scavenging module and its dedicated files. Preserve unrelated features and concurrent edits.
 - **Lord transitions:** individual departure must not falsely trigger incapacity/death logic or be immediately overwritten. Test losses, kidnapping/stealing transitions, mixed groups, and map exits against current 1.7 code.
 - **Patient carriage:** ordinary job interruption may drop the patient. Emergency motion and rerouting belong within the CAI evacuation driver. Portals/flying departures require explicit support, not a generic exit-cell assumption.
 - **Balance:** proposed default injury threshold is less hair-trigger than ESP's installed default. Rescue ranks medical urgency and feasibility before relationship; it does not rank a person's market value. Combat personalities still differ.
@@ -278,7 +276,7 @@ python3 Scripts/WorkshopSightRegression.py
 python3 Scripts/WorkshopSettingsRegression.py
 ```
 
-Add a production-policy harness for decisions and transitions, plus in-game driver tests; the existing extracted-method harnesses cannot establish reservation/carry/save behavior. Add legacy-state import and controller-retirement cases to Lexie's existing `Scripts/ScavengingRegression` harness and run its required Debug build after each sibling code change. Use its current project instructions when that work begins.
+Add a production-policy harness for decisions and transitions, plus in-game driver tests; the existing extracted-method harnesses cannot establish reservation/carry/save behavior. Lexie's dedicated scavenging regression harness is removed with the retired module. Build Lexie Debug under its project instructions and check that no scavenging definitions, source references, or CAI import dependency remain.
 
 | Scenario | Required result |
 |---|---|
@@ -296,8 +294,9 @@ Add a production-policy harness for decisions and transitions, plus in-game driv
 | Change policy tuning during carry, withdrawal, or collection | CAI retains authority; safe passenger handling, persistent departure, and no refreshed loot budget |
 | Allied/neutral visitor near player storage | No theft; original visit mission and quest constraints preserved |
 | Siege/breach/quest/caravan and mixed eligible/ineligible lord | Specialist members retain duty; no whole-group suppression |
-| Migration with ESP job, NOLB Kidnap, and Lexie rescue already running | Checkpoint reloads after two-mod removal; patient/inventory/faction preserved |
-| CAI alone and CAI plus updated Lexie after migration | All absorbed behaviors work under CAI; no legacy planner, reaction-suppression patch, or duplicate state acquisition remains active |
+| Migration with ESP job and NOLB Kidnap already running | Checkpoint reloads after two-mod removal; patient/inventory/faction preserved |
+| Save containing removed Lexie scavenging jobs, duties, or map-component records | Prior version retained; any transition checked on a disposable copy; no direct conversion promised |
+| CAI alone and CAI plus updated Lexie | All absorbed behaviors work under CAI; Lexie has no scavenging code, definitions, or import bridge |
 | 50, 150, and 300 active NPCs, normal and low TPS | Compare decision/path counts, allocation, TPS, and response latency to baseline; no unbounded per-pawn map scan |
 
 Finally build Release, load the resulting assemblies in RimWorld 1.7, and repeat representative combat/rescue/save cases. Verify 1.6's shipped assemblies/tree/assets remain unchanged. If genuine 1.6 reference assemblies are available, compile that project with temporary `OutputPath` and `BaseIntermediateOutputPath` overrides: its default Debug output also writes into shipped `1.6/Assemblies`. Otherwise report 1.6 compilation unverified and inspect the version guards. Do not claim a 1.6 port of the new system.

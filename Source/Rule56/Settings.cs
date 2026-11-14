@@ -24,6 +24,13 @@ namespace CombatAI
         public bool AdvancedUser;
         public bool Caster_Enabled        = true;
         public bool Personalities_Enabled = true;
+#if CAI_1_7
+        public float BehaviorSelfPreservation = 1f;
+        public float BehaviorRescueRisk = 0.5f;
+        public int BehaviorCollectionBudget = 7500;
+        public int BehaviorExploration = 3;
+        private int behaviorSettingsVersion;
+#endif
 
         /*
          * 
@@ -107,6 +114,39 @@ namespace CombatAI
             ResetTechSettings();
         }
 
+#if CAI_1_7
+        public void ClampBehaviorSettings()
+        {
+            BehaviorSelfPreservation = float.IsNaN(BehaviorSelfPreservation) || float.IsInfinity(BehaviorSelfPreservation)
+                ? 1f : Math.Max(0.8f, Math.Min(1.2f, BehaviorSelfPreservation));
+            BehaviorRescueRisk = float.IsNaN(BehaviorRescueRisk) || float.IsInfinity(BehaviorRescueRisk)
+                ? 0.5f : Math.Max(0f, Math.Min(1f, BehaviorRescueRisk));
+            BehaviorCollectionBudget = Math.Max(600, Math.Min(15000, BehaviorCollectionBudget));
+            BehaviorExploration = Math.Max(0, Math.Min(3, BehaviorExploration));
+        }
+
+        private void ExposeBehaviorSettings()
+        {
+            // Stable names: advancing the old general settings version must not reset policy tuning.
+            ClampBehaviorSettings();
+            Scribe_Values.Look(ref BehaviorSelfPreservation, "BehaviorSelfPreservation", 1f);
+            Scribe_Values.Look(ref BehaviorRescueRisk, "BehaviorRescueRisk", 0.5f);
+            Scribe_Values.Look(ref BehaviorCollectionBudget, "BehaviorCollectionBudget", 7500);
+            Scribe_Values.Look(ref BehaviorExploration, "BehaviorExploration", 3);
+            if (Scribe.mode == LoadSaveMode.Saving) behaviorSettingsVersion = 1;
+            Scribe_Values.Look(ref behaviorSettingsVersion, "BehaviorSettingsVersion");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && behaviorSettingsVersion < 1)
+            {
+                // Legacy reaction/retreat switches still tune the original tactical paths. They do
+                // not disable the new medical, evacuation, and mission policy. There is no numeric
+                // equivalent for a disabled controller, so absent policy values use the defaults
+                // above. Retain tactical, fog, difficulty, and AutoControl preferences unchanged.
+                behaviorSettingsVersion = 1;
+            }
+            ClampBehaviorSettings();
+        }
+#endif
+
         public void ResetAdvancedAndDebugOptionsToDefaults()
         {
             AdvancedUser = false;
@@ -176,6 +216,9 @@ namespace CombatAI
         public override void ExposeData()
         {
 	        base.ExposeData();
+#if CAI_1_7
+            ExposeBehaviorSettings();
+#endif
 	        Scribe_Deep.Look(ref SightSettings_FriendliesAndRaiders, $"CombatAI.SightSettings_FriendliesAndRaiders2.{version}");
             if (SightSettings_FriendliesAndRaiders == null)
             {

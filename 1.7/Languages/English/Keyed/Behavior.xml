@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <CombatAI_Behavior_Settings>Survival and mission behavior</CombatAI_Behavior_Settings>
+  <CombatAI_Behavior_Settings_Description>These settings tune future decisions. Existing withdrawals, carried companions, and collection budgets remain committed.</CombatAI_Behavior_Settings_Description>
+  <CombatAI_Behavior_SelfPreservation>Self-preservation sensitivity: {0}</CombatAI_Behavior_SelfPreservation>
+  <CombatAI_Behavior_SelfPreservation_Description>Higher sensitivity makes injured pawns withdraw sooner. Player-controlled pawns fall back locally.</CombatAI_Behavior_SelfPreservation_Description>
+  <CombatAI_Behavior_RescueRisk>Rescue risk tolerance: {0}</CombatAI_Behavior_RescueRisk>
+  <CombatAI_Behavior_RescueRisk_Description>Higher tolerance permits more exposed rescue approaches. The rescuer must still be fit and have a usable evacuation route.</CombatAI_Behavior_RescueRisk_Description>
+  <CombatAI_Behavior_CollectionBudget>Calm collection time: {0} in-game hours</CombatAI_Behavior_CollectionBudget>
+  <CombatAI_Behavior_CollectionBudget_Description>Time available to collect during an eligible mission, excluding combat. A separate six-hour encounter limit still applies. Changes apply to new collection missions.</CombatAI_Behavior_CollectionBudget_Description>
+  <CombatAI_Behavior_Exploration>Ruin observation moves: {0}</CombatAI_Behavior_Exploration>
+  <CombatAI_Behavior_Exploration_Description>Maximum nearby observation moves when known loot runs out. Each move uses collection time; zero disables optional exploration. Changes apply to new collection missions.</CombatAI_Behavior_Exploration_Description>
+</LanguageData>

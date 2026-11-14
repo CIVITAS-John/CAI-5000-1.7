@@ -33,6 +33,10 @@ namespace CombatAI.Comps
                 for (int j = 0; j < things.Count; j++)
                 {
                     if (!(things[j] is Fire)) continue;
+#if CAI_1_7
+                    fireCell = cell;
+                    return true;
+#else
                     // A single lister sweep preserves first-threat order without repeating a
                     // map-wide lookup for every nearby fire. Pawns far from fire avoid it entirely.
                     List<Thing> fires = map.listerThings.ThingsInGroup(ThingRequestGroup.Fire);
@@ -45,12 +49,18 @@ namespace CombatAI.Comps
                         }
                     }
                     return false;
+#endif
                 }
             }
             return false;
         }
 
         internal static bool TryFindIncomingProjectile(Pawn pawn, out IntVec3 landingCell, out float dangerRadius)
+#if CAI_1_7
+            => TryFindIncomingProjectileAt(pawn, pawn.Position, out landingCell, out dangerRadius);
+
+        internal static bool TryFindIncomingProjectileAt(Pawn pawn, IntVec3 position, out IntVec3 landingCell, out float dangerRadius)
+#endif
         {
             landingCell = IntVec3.Invalid;
             dangerRadius = 0f;
@@ -79,15 +89,26 @@ namespace CombatAI.Comps
             {
                 Projectile projectile = snapshot.dangerous[i];
                 if (!projectile.Spawned || projectile.Map != map) continue;
+#if !CAI_1_7
                 if (projectile.Launcher?.Faction != null && !projectile.Launcher.Faction.HostileTo(pawn.Faction)) continue;
+#endif
+#if CAI_1_7
+                if (!projectile.Position.InHorDistOf(pawn.Position, 56) || !GenSight.LineOfSight(pawn.Position, projectile.Position, map)) continue;
+                IntVec3 cell = getDestinationCell(projectile);
+#else
                 LocalTargetInfo target = projectile.intendedTarget.IsValid ? projectile.intendedTarget : projectile.usedTarget;
                 // Losing the target does not cancel a launched explosive's flight or detonation.
                 IntVec3 cell = !target.IsValid || target.HasThing && (!target.Thing.Spawned || target.Thing.Map != map)
                     ? getDestinationCell(projectile)
                     : target.Cell;
+#endif
                 if (!cell.InBounds(map)) continue;
                 float radius = projectile.def.projectile.explosionRadius + 4f;
+#if CAI_1_7
+                if (cell.DistanceTo(position) < radius)
+#else
                 if (cell.DistanceTo(pawn.Position) < radius)
+#endif
                 {
                     landingCell = cell;
                     dangerRadius = radius;

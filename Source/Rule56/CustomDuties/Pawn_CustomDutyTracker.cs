@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -37,6 +37,9 @@ namespace CombatAI
 
         public void TickRare()
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanDuty(pawn)) return;
+#endif
             if (curCustomDuty != null)
             {
                 if (curCustomDuty.finished)
@@ -143,6 +146,9 @@ namespace CombatAI
 
         public void StartDuty(CustomPawnDuty duty, bool returnCurDutyToQueue = true)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanDuty(pawn)) return;
+#endif
             if (IsForcedDuty(pawn.mindState.duty?.def ?? null) || curCustomDuty != null && IsForcedDuty(curCustomDuty.duty.def))
             {
                 return;
@@ -177,6 +183,9 @@ namespace CombatAI
 
         public void Enqueue(CustomPawnDuty duty)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanDuty(pawn)) return;
+#endif
             if (duty.startAfter > 0)
             {
                 duty.startsAt = GenTicks.TicksGame + duty.startAfter;
@@ -190,6 +199,9 @@ namespace CombatAI
 
         public void EnqueueFirst(CustomPawnDuty duty)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanDuty(pawn)) return;
+#endif
             if (duty.startAfter > 0)
             {
                 duty.startsAt = GenTicks.TicksGame + duty.startAfter;

@@ -69,6 +69,9 @@ namespace CombatAI.Comps
         private IntVec3 cellBefore = IntVec3.Invalid;
         private IntVec3     cellAhead = IntVec3.Invalid;
         public  AIAgentData data;
+#if CAI_1_7
+        public Behavior.BehaviorState behavior;
+#endif
         /// <summary>
         ///     Custom pawn duty tracker. Allows the execution of new duties then going back to the old one once the new one is
         ///     finished.
@@ -182,6 +185,9 @@ namespace CombatAI.Comps
 
         private bool TryIssueMechanoidReturnToRange()
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return false;
+#endif
             if (!IsAIAutoControlled || !selPawn.RaceProps.IsMechanoid) return false;
             if (MechanitorUtility.InMechanitorCommandRange(selPawn, new LocalTargetInfo(selPawn.Position))) return false;
             // Find the overseer to use as a homing direction.
@@ -209,11 +215,17 @@ namespace CombatAI.Comps
             }
             if (!IsPerformingMeleeAnimation(selPawn))
             {
+#if !CAI_1_7
                 selPawn.jobs.ClearQueuedJobs();
+#endif
                 Job returnJob = JobMaker.MakeJob(JobDefOf.Goto, dest);
                 returnJob.locomotionUrgency     = LocomotionUrgency.Jog;
                 returnJob.checkOverrideOnExpire = false;
+#if CAI_1_7
+                if (!StartTacticalJob(selPawn, returnJob, JobCondition.InterruptForced)) return false;
+#else
                 selPawn.jobs.StartJob(returnJob, JobCondition.InterruptForced);
+#endif
                 data.LastInterrupted = GenTicks.TicksGame;
             }
             return true;
@@ -338,8 +350,15 @@ namespace CombatAI.Comps
                     req.maxRangeFromTarget  = verb.EffectiveRange * 0.9f;
                     req.maxRangeFromCaster  = Mathf.Max(selPawn.DistanceTo_Fast(attacker) * 1.2f, 12f);
                     req.wantCoverFromTarget = true;
+#if CAI_1_7
+                    req.preferredCastPosition = (attacker.Position.ToVector3() + perp * Mathf.Min(verb.EffectiveRange * .65f, 12f)).ToIntVec3();
+#endif
                     if (CastPositionFinder.TryFindCastPosition(req, out IntVec3 cell) && cell != selPawn.Position)
                     {
+#if CAI_1_7
+                        Vector3 approach = (cell - attacker.Position).ToVector3().normalized;
+                        if (Mathf.Abs(Vector3.Dot(approach, dir)) > .7f || !Behavior.BehaviorSafety.SafePath(selPawn, selPawn.Position, cell, 80)) continue;
+#endif
                         flankTarget = attacker;
                         flankPos    = cell;
                         return true;
@@ -397,6 +416,9 @@ namespace CombatAI.Comps
         /// <returns>True if a pursuit job was issued or refreshed.</returns>
         private bool TrySearchAndDestroy()
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return false;
+#endif
             bool isMelee = selPawn.CurrentEffectiveVerb?.IsMeleeAttack ?? (selPawn.equipment?.Primary == null || selPawn.equipment.Primary.def.IsMeleeWeapon);
             if (!IsAIAutoControlled || !(isMelee ? aiSearchAndDestroyMelee : aiSearchAndDestroy)) return false;
             if (IsPlayerOverriding) return false;
@@ -483,8 +505,14 @@ namespace CombatAI.Comps
             gotoJob.checkOverrideOnExpire = true;
             gotoJob.collideWithPawns      = true;
             gotoJob.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
+#if !CAI_1_7
             selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+            if (!StartTacticalJob(selPawn, gotoJob, JobCondition.InterruptForced)) return false;
+#else
             selPawn.jobs.StartJob(gotoJob, JobCondition.InterruptForced);
+#endif
             // Jobs are pooled; the loadID identifies this allocation rather than the reused object.
             searchAndDestroyJobId = gotoJob.loadID;
             searchAndDestroyTarget = bestTarget;
@@ -498,6 +526,9 @@ namespace CombatAI.Comps
         /// </summary>
         private bool TryEvadeAreaThreats(Verb verb, ref int progress)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return false;
+#endif
 
             bool isEnemy = selPawn.Faction == null || !selPawn.Faction.IsPlayerSafe();
             if (!IsAIAutoControlled && !isEnemy) return false;
@@ -560,8 +591,14 @@ namespace CombatAI.Comps
                 job_goto.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
                 if (!IsPerformingMeleeAnimation(selPawn))
                 {
+#if !CAI_1_7
                     selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                    StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                     selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                     data.LastRetreated = GenTicks.TicksGame;
                 }
                 return true;
@@ -654,6 +691,9 @@ namespace CombatAI.Comps
             {
                 return;
             }
+#if CAI_1_7
+            if (Behavior.BehaviorController.Reevaluate(selPawn) || !Behavior.BehaviorAuthority.CanTactical(selPawn)) return;
+#endif
             // Clear Search and Destroy flags when the pawn is no longer drafted.
             if (!selPawn.Drafted)
             {
@@ -738,8 +778,14 @@ namespace CombatAI.Comps
                     gotoJob.playerForced          = true;
                     if (!IsPerformingMeleeAnimation(selPawn))
                     {
+#if !CAI_1_7
                         selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                        StartTacticalJob(selPawn, gotoJob);
+#else
                         selPawn.jobs.StartJob(gotoJob);
+#endif
                     }
                 }
             }
@@ -815,6 +861,11 @@ namespace CombatAI.Comps
             data.ReSetAllies(allAllies);
             // update when this pawn last saw enemies
             data.LastSawEnemies = data.NumEnemies > 0 ? GenTicks.TicksGame : -1;
+#if CAI_1_7
+            // Observations always finish; authority and hazards precede contact/cooldown/aim checks.
+            if (Behavior.BehaviorController.Reevaluate(selPawn, true) || !Behavior.BehaviorAuthority.CanTactical(selPawn)) return;
+            if (!selPawn.RaceProps.Humanlike && TryEvadeAreaThreats(selPawn.CurrentEffectiveVerb, ref progress)) return;
+#endif
             //
             var settings = parent is Pawn ? Finder.Settings.GetDefKindSettings(parent as Pawn) :  Finder.Settings.GetDefKindSettings(parent.def, null);
             // For debugging and logging.
@@ -847,7 +898,9 @@ namespace CombatAI.Comps
                 {
                     if (!TrySearchAndDestroy())
                     {
+#if !CAI_1_7
                         selPawn.jobs?.ClearQueuedJobs();
+#endif
                     }
                 }
                 return;
@@ -885,7 +938,11 @@ namespace CombatAI.Comps
             // if the pawn is sapping, stop sapping.
             if (selPawn.CurJobDef.Is(JobDefOf.Mine) && sightReader.GetVisibilityToEnemies(selPawn.Position) > 0)
             {
+#if CAI_1_7
+                if (Behavior.BehaviorAuthority.CanTactical(selPawn)) selPawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
+#else
                 selPawn.jobs.StopAll();
+#endif
             }
             // For debugging and logging.
             progress = 6;
@@ -1008,9 +1065,19 @@ namespace CombatAI.Comps
                         job_wait.playerForced                   = forcedTarget.IsValid;
                         job_wait.endIfCantShootTargetFromCurPos = true;
                         job_wait.checkOverrideOnExpire          = true;
+#if !CAI_1_7
                         selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                        StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                         selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
+#if CAI_1_7
+                        QueueTacticalJob(selPawn, job_wait);
+#else
                         selPawn.jobs.jobQueue.EnqueueFirst(job_wait);
+#endif
                     }
                 }
                 return;
@@ -1125,7 +1192,11 @@ namespace CombatAI.Comps
                     job_goto_delayed.playerForced = forcedTarget.IsValid;
                     job_goto_delayed.expiryInterval = -1;
                     job_goto_delayed.checkOverrideOnExpire = false;
+#if CAI_1_7
+                    QueueTacticalJob(selPawn, job_goto_delayed);
+#else
                     selPawn.jobs.jobQueue.EnqueueFirst(job_goto_delayed);
+#endif
                     return;
                 }
                 if (curJob != null && (curJob.Is(CombatAI_JobDefOf.CombatAI_Goto_Cover) || curJob.Is(JobDefOf.Goto)) && cell == curJob.targetA.Cell)
@@ -1137,8 +1208,14 @@ namespace CombatAI.Comps
                         job_waitCombat.playerForced                   = forcedTarget.IsValid;
                         job_waitCombat.endIfCantShootTargetFromCurPos = true;
                         job_waitCombat.checkOverrideOnExpire          = true;
+#if !CAI_1_7
                         selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                        QueueTacticalJob(selPawn, job_waitCombat);
+#else
                         selPawn.jobs.jobQueue.EnqueueFirst(job_waitCombat);
+#endif
                     }
                 }
                 else if (cell == selPawn.Position)
@@ -1152,7 +1229,11 @@ namespace CombatAI.Comps
                         job_waitCombat.checkOverrideOnExpire          = true;
                         if (!IsPerformingMeleeAnimation(selPawn))
                         {
+#if CAI_1_7
+                            StartTacticalJob(selPawn, job_waitCombat, JobCondition.InterruptForced);
+#else
                             selPawn.jobs.StartJob(job_waitCombat, JobCondition.InterruptForced);
+#endif
                         }
                     }
                 }
@@ -1169,9 +1250,19 @@ namespace CombatAI.Comps
                     job_waitCombat.playerForced                   = forcedTarget.IsValid;
                     job_waitCombat.endIfCantShootTargetFromCurPos = true;
                     job_waitCombat.checkOverrideOnExpire          = true;
+#if !CAI_1_7
                     selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                    QueueTacticalJob(selPawn, job_waitCombat);
+#else
                     selPawn.jobs.jobQueue.EnqueueFirst(job_waitCombat);
+#endif
+#if CAI_1_7
+                    QueueTacticalJob(selPawn, job_goto);
+#else
                     selPawn.jobs.jobQueue.EnqueueFirst(job_goto);
+#endif
                 }
                 else
                 {
@@ -1186,12 +1277,22 @@ namespace CombatAI.Comps
                     job_waitCombat.playerForced                   = forcedTarget.IsValid;
                     job_waitCombat.endIfCantShootTargetFromCurPos = true;
                     job_waitCombat.checkOverrideOnExpire          = true;
+#if !CAI_1_7
                     selPawn.jobs.ClearQueuedJobs();
+#endif
                     if (!IsPerformingMeleeAnimation(selPawn))
                     {
+#if CAI_1_7
+                        StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                         selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                     }
+#if CAI_1_7
+                    QueueTacticalJob(selPawn, job_waitCombat);
+#else
                     selPawn.jobs.jobQueue.EnqueueFirst(job_waitCombat);
+#endif
                 }
                 data.LastInterrupted = GenTicks.TicksGame;
             }
@@ -1204,8 +1305,14 @@ namespace CombatAI.Comps
                 job_waitCombat.endIfCantShootTargetFromCurPos = true;
                 if (!IsPerformingMeleeAnimation(selPawn))
                 {
+#if !CAI_1_7
                     selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                    StartTacticalJob(selPawn, job_waitCombat, JobCondition.InterruptForced);
+#else
                     selPawn.jobs.StartJob(job_waitCombat, JobCondition.InterruptForced);
+#endif
                     data.LastInterrupted = GenTicks.TicksGame;
                 }
             }
@@ -1304,8 +1411,14 @@ namespace CombatAI.Comps
                         job_goto.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
                         if (!IsPerformingMeleeAnimation(selPawn))
                         {
+#if !CAI_1_7
                             selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                            StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                             selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                         }
                         data.LastRetreated = GenTicks.TicksGame;
                     }
@@ -1551,7 +1664,11 @@ namespace CombatAI.Comps
             if ((selPawn.CurJob.Is(CombatAI_JobDefOf.CombatAI_Goto_Retreat) || selPawn.CurJob.Is(CombatAI_JobDefOf.CombatAI_Goto_Cover)) && (rangedEnemiesTargetingSelf.Count == 0 || possibleDmg < 2.5f))
             {
                 _last = 30;
+#if CAI_1_7
+                if (Behavior.BehaviorAuthority.CanTactical(selPawn)) selPawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
+#else
                 selPawn.jobs.StopAll();
+#endif
             }
             bool    bestEnemyIsRanged             = false;
             bool    bestEnemyIsMeleeAttackingAlly = false;
@@ -1646,8 +1763,14 @@ namespace CombatAI.Comps
                     job_melee.locomotionUrgency = LocomotionUrgency.Jog;
                     if (!IsPerformingMeleeAnimation(selPawn))
                     {
+#if !CAI_1_7
                         selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                        StartTacticalJob(selPawn, job_melee, JobCondition.InterruptForced);
+#else
                         selPawn.jobs.StartJob(job_melee, JobCondition.InterruptForced);
+#endif
                         data.LastInterrupted = GenTicks.TicksGame;
                     }
                 }
@@ -1666,8 +1789,14 @@ namespace CombatAI.Comps
                 job_goto.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
                 if (!IsPerformingMeleeAnimation(selPawn))
                 {
+#if !CAI_1_7
                     selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                    StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                     selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                     data.LastInterrupted = GenTicks.TicksGame;
                 }
                 return true;
@@ -1716,7 +1845,12 @@ namespace CombatAI.Comps
                             meleeTarget.z + Mathf.RoundToInt(perpZ * side * sideOffset));
                         if (flankCell.InBounds(selPawn.Map)
                             && flankCell != meleePos
+#if CAI_1_7
+                            && Behavior.BehaviorSafety.MissionCell(selPawn, flankCell)
+                            && Behavior.BehaviorSafety.SafePath(selPawn, meleePos, flankCell, 60))
+#else
                             && selPawn.CanReach(flankCell, PathEndMode.OnCell, Danger.Deadly))
+#endif
                         {
                             if (IssueMoveJob(flankCell, 33))
                             {
@@ -1737,7 +1871,11 @@ namespace CombatAI.Comps
                     Mathf.RoundToInt(meleePos.x + (meleeTarget.x - meleePos.x) * 0.5f),
                     meleePos.y,
                     Mathf.RoundToInt(meleePos.z + (meleeTarget.z - meleePos.z) * 0.5f));
+#if CAI_1_7
+                if (advanceCell.InBounds(selPawn.Map) && Behavior.BehaviorSafety.MissionCell(selPawn, advanceCell) && Behavior.BehaviorSafety.SafePath(selPawn, meleePos, advanceCell, 40) && IssueMoveJob(advanceCell, 32))
+#else
                 if (advanceCell.InBounds(selPawn.Map) && IssueMoveJob(advanceCell, 32))
+#endif
                 {
                     progress = 207;
                     return;
@@ -1864,8 +2002,14 @@ namespace CombatAI.Comps
                                 job_goto.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
                                 if (!IsPerformingMeleeAnimation(selPawn))
                                 {
+#if !CAI_1_7
                                     selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                                    StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                                     selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                                 }
                                 data.LastRetreated = GenTicks.TicksGame;
                                 if (Rand.Chance(0.5f) && !Finder.Settings.Debug_LogJobs)
@@ -1919,8 +2063,14 @@ namespace CombatAI.Comps
                             job_goto.locomotionUrgency     = Finder.Settings.Enable_Sprinting ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
                             if (!IsPerformingMeleeAnimation(selPawn))
                             {
+#if !CAI_1_7
                                 selPawn.jobs.ClearQueuedJobs();
+#endif
+#if CAI_1_7
+                                StartTacticalJob(selPawn, job_goto, JobCondition.InterruptForced);
+#else
                                 selPawn.jobs.StartJob(job_goto, JobCondition.InterruptForced);
+#endif
                                 data.LastRetreated = lastRetreated = GenTicks.TicksGame;
                             }
                         }
@@ -1930,7 +2080,11 @@ namespace CombatAI.Comps
                             Job job_waitCombat = JobMaker.MakeJob(JobDefOf.Wait_Combat, Rand.Int % 50 + 50);
                             job_waitCombat.playerForced          = forcedTarget.IsValid;
                             job_waitCombat.checkOverrideOnExpire = true;
+#if CAI_1_7
+                            QueueTacticalJob(selPawn, job_waitCombat);
+#else
                             selPawn.jobs.jobQueue.EnqueueFirst(job_waitCombat);
+#endif
                             data.LastRetreated = lastRetreated = GenTicks.TicksGame;
                         }
                         if (Rand.Chance(0.5f) && !Finder.Settings.Debug_LogJobs)
@@ -1949,6 +2103,40 @@ namespace CombatAI.Comps
         /// </summary>
         /// <param name="newPos">New position</param>
         /// <returns>Whether to move or not</returns>
+#if CAI_1_7
+        private static bool QueueTacticalJob(Pawn pawn, Job job)
+        {
+            if (!Behavior.BehaviorAuthority.CanTactical(pawn)) { JobMaker.ReturnToPool(job); return false; }
+            job.playerForced = false;
+            for (int i = 0; i < pawn.jobs.jobQueue.Count; i++)
+                if (pawn.jobs.jobQueue[i].job.def == job.def) { JobMaker.ReturnToPool(job); return false; }
+            var state = Behavior.BehaviorAuthority.State(pawn);
+            if (state != null)
+            {
+                state.OwnedQueuedJobs.RemoveAll(id => id != pawn.CurJob?.loadID && !pawn.jobs.jobQueue.Any(q => q.job.loadID == id));
+                state.OwnedQueuedJobs.Add(job.loadID);
+            }
+            // Nonhuman tactical pawns retain the same bounded follow-up support without human policy state.
+            pawn.jobs.jobQueue.EnqueueFirst(job);
+            return true;
+        }
+        private static bool StartTacticalJob(Pawn pawn, Job job, JobCondition condition = JobCondition.InterruptForced)
+        {
+            if (!Behavior.BehaviorAuthority.CanTactical(pawn)) { JobMaker.ReturnToPool(job); return false; }
+            var state = Behavior.BehaviorAuthority.State(pawn);
+            int id = job.loadID;
+            job.playerForced = false;
+            if (state != null) state.LastOwnedJobId = id;
+            pawn.jobs.StartJob(job, condition, preToilReservationsCanFail: true);
+            bool accepted = pawn.CurJob?.loadID == id || pawn.jobs.jobQueue.Any(q => q.job.loadID == id);
+            if (state != null)
+            {
+                if (!accepted && state.LastOwnedJobId == id) state.LastOwnedJobId = -1;
+                if (accepted && pawn.CurJob?.loadID != id && !state.OwnedQueuedJobs.Contains(id)) state.OwnedQueuedJobs.Add(id);
+            }
+            return accepted;
+        }
+#endif
         private bool ShouldMoveTo(IntVec3 newPos)
         {
             IntVec3 pos = selPawn.Position;
@@ -1957,7 +2145,12 @@ namespace CombatAI.Comps
                 return true;
             }
             float curVisibility = sightReader.GetVisibilityToEnemies(pos);
+#if CAI_1_7
+            if (!Behavior.BehaviorSafety.MissionCell(selPawn, newPos) || !Behavior.BehaviorSafety.SafePath(selPawn, pos, newPos, 80)) return false;
+            float curThreat     = sightReader.GetThreat(pos);
+#else
             float curThreat     = sightReader.GetVisibilityToEnemies(pos);
+#endif
             Job   job           = selPawn.CurJob;
             if (curThreat == 0 && curVisibility == 0 && !(job.Is(JobDefOf.Wait_Combat) || job.Is(CombatAI_JobDefOf.CombatAI_Goto_Cover) || job.Is(CombatAI_JobDefOf.CombatAI_Goto_Duck) || job.Is(CombatAI_JobDefOf.CombatAI_Goto_Retreat)))
             {
@@ -1966,7 +2159,11 @@ namespace CombatAI.Comps
             float visDiff    = curVisibility - sightReader.GetVisibilityToEnemies(newPos);
             float magDiff    = Maths.Sqrt_Fast(sightReader.GetEnemyDirection(pos).sqrMagnitude, 4) - Maths.Sqrt_Fast(sightReader.GetEnemyDirection(newPos).sqrMagnitude, 4);
             float threatDiff = curThreat - sightReader.GetThreat(newPos);
+#if CAI_1_7
+            return threatDiff > .15f && visDiff >= -.1f || visDiff > .5f && threatDiff >= -.05f;
+#else
             return Rand.Chance(visDiff) && Rand.Chance(threatDiff) && Rand.Chance(magDiff);
+#endif
         }
 
         /// <summary>
@@ -1984,6 +2181,10 @@ namespace CombatAI.Comps
         /// <param name="dInfo">Damage info</param>
         public void Notify_TookDamage(DamageInfo dInfo)
         {
+#if CAI_1_7
+            // Damage requests immediate evaluation on the next main-thread planning cadence.
+            if (behavior != null) behavior.UrgentRequested = true;
+#endif
             // notify the custom duty manager that this pawn took damage.
             if (duties != null)
             {
@@ -2030,6 +2231,9 @@ namespace CombatAI.Comps
         /// <param name="sig">Aggro sig</param>
         private void TryAggro(LocalTargetInfo enemy, float aggroAllyChance, int sig)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return ;
+#endif
             if (selPawn.mindState.duty.Is(DutyDefOf.Defend) && data.AgroSig != sig)
             {
                 Pawn_CustomDutyTracker.CustomPawnDuty custom = CustomDutyUtility.HuntDownEnemies(enemy.Cell, Rand.Int % 1200 + 2400);
@@ -2561,6 +2765,9 @@ namespace CombatAI.Comps
         public override void PostExposeData()
         {
             base.PostExposeData();
+#if CAI_1_7
+            Scribe_Deep.Look(ref behavior, "unifiedBehavior");
+#endif
             // Personality is diagnostic output; faction references may not exist while loading.
             if (Finder.Settings.Debug && Scribe.mode == LoadSaveMode.Saving)
             {
@@ -2597,6 +2804,9 @@ namespace CombatAI.Comps
 
         private void TryStartSapperJob()
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return ;
+#endif
             bool failed = sapperNodes.Count == 0 || (sightReader.GetVisibilityToFriendlies(cellAhead) > 0 && GenTicks.TicksGame - sapperStartTick > 1000);
             if (failed)
             {
@@ -2671,7 +2881,11 @@ namespace CombatAI.Comps
                         job.maxNumMeleeAttacks = 300;
                         if (!IsPerformingMeleeAnimation(selPawn))
                         {
+#if CAI_1_7
+                            StartTacticalJob(selPawn, job, JobCondition.InterruptForced);
+#else
                             selPawn.jobs.StartJob(job, JobCondition.InterruptForced);
+#endif
                         }
                     }
                     else
@@ -2695,6 +2909,9 @@ namespace CombatAI.Comps
         /// <param name="blocker">The path blocker</param>
         private void TryStartSapperJobForEscort(Thing blocker)
         {
+#if CAI_1_7
+            if (!Behavior.BehaviorAuthority.CanTactical(selPawn)) return ;
+#endif
             foreach (Pawn ally in escorts)
             {
                 if (!ally.Destroyed && ally.Spawned && !ally.Downed && !ally.Dead && !ally.IsUsingVerb() && sightReader.GetAbsVisibilityToEnemies(ally.Position) == 0)
@@ -2738,7 +2955,12 @@ namespace CombatAI.Comps
                         job.verbToUse           = verb;
                         job.preventFriendlyFire = true;
                         job.expiryInterval      = JobGiver_AIFightEnemy.ExpiryInterval_ShooterSucceeded.RandomInRange;
+#if CAI_1_7
+                        if (!StartTacticalJob(pawn, job, JobCondition.InterruptForced)) return null;
+                        Job activeSapperJob = job;
+#else
                         pawn.jobs.StartJob(job, JobCondition.InterruptForced);
+#endif
                         for (int i = 0; i < 4; i++)
                         {
                             job                     = JobMaker.MakeJob(JobDefOf.UseVerbOnThing);
@@ -2747,9 +2969,17 @@ namespace CombatAI.Comps
                             job.verbToUse           = verb;
                             job.preventFriendlyFire = true;
                             job.expiryInterval      = JobGiver_AIFightEnemy.ExpiryInterval_ShooterSucceeded.RandomInRange;
+#if CAI_1_7
+                            QueueTacticalJob(pawn, job);
+#else
                             pawn.jobs.jobQueue.EnqueueFirst(job);
+#endif
                         }
+#if CAI_1_7
+                        return activeSapperJob;
+#else
                         return job;
+#endif
                     }
                 }
                 catch (Exception er)

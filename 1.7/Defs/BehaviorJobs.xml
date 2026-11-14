@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <JobDef>
+    <defName>CombatAI_TakeLoot</defName><driverClass>CombatAI.Behavior.JobDriver_BehaviorInventory</driverClass>
+    <reportString>Collecting TargetA.</reportString><casualInterruptible>true</casualInterruptible>
+  </JobDef>
+  <JobDef>
+    <defName>CombatAI_Explore</defName><driverClass>CombatAI.Behavior.JobDriver_BehaviorExplore</driverClass>
+    <reportString>Observing the ruins.</reportString><casualInterruptible>true</casualInterruptible>
+  </JobDef>
+  <JobDef>
+    <defName>CombatAI_EvacuateCompanion</defName><driverClass>CombatAI.Behavior.JobDriver_BehaviorEvacuate</driverClass>
+    <reportString>Evacuating TargetA.</reportString><casualInterruptible>false</casualInterruptible>
+    <checkOverrideOnDamage>Never</checkOverrideOnDamage>
+  </JobDef>
+  <JobDef>
+    <defName>CombatAI_DefendCompanion</defName><driverClass>CombatAI.Behavior.JobDriver_BehaviorMelee</driverClass>
+    <reportString>Defending against TargetA.</reportString><casualInterruptible>true</casualInterruptible>
+  </JobDef>
+</Defs>

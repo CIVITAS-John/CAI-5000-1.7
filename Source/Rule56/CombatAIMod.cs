@@ -239,7 +239,37 @@ namespace CombatAI
             collapsible.CheckboxLabeled(Keyed.CombatAI_Settings_Basic_LateralSpread, ref Finder.Settings.LateralSpread_Enabled);
             collapsible.CheckboxLabeled(Keyed.CombatAI_Settings_Basic_Groups, ref Finder.Settings.Enable_Groups, Keyed.CombatAI_Settings_Basic_Groups_Description);
             collapsible.CheckboxLabeled(Keyed.CombatAI_Settings_Basic_Sprinting, ref Finder.Settings.Enable_Sprinting, Keyed.CombatAI_Settings_Basic_Sprinting_Description);
+#if CAI_1_7
+            collapsible.Line(1);
+            FillBehaviorSettings(collapsible);
+#endif
         }
+
+#if CAI_1_7
+        private void FillBehaviorSettings(Listing_Collapsible collapsible)
+        {
+            Settings settings = Finder.Settings;
+            settings.ClampBehaviorSettings();
+            collapsible.Label("CombatAI_Behavior_Settings".Translate());
+            collapsible.Label("CombatAI_Behavior_Settings_Description".Translate());
+            collapsible.Label("CombatAI_Behavior_SelfPreservation_Description".Translate());
+            collapsible.Lambda(26, rect =>
+                settings.BehaviorSelfPreservation = HorizontalSlider_NewTemp(rect, settings.BehaviorSelfPreservation,
+                    0.8f, 1.2f, false, "CombatAI_Behavior_SelfPreservation".Translate(settings.BehaviorSelfPreservation.ToString("P0")), 0.05f));
+            collapsible.Label("CombatAI_Behavior_RescueRisk_Description".Translate());
+            collapsible.Lambda(26, rect =>
+                settings.BehaviorRescueRisk = HorizontalSlider_NewTemp(rect, settings.BehaviorRescueRisk,
+                    0f, 1f, false, "CombatAI_Behavior_RescueRisk".Translate(settings.BehaviorRescueRisk.ToString("P0")), 0.05f));
+            collapsible.Label("CombatAI_Behavior_CollectionBudget_Description".Translate());
+            collapsible.Lambda(26, rect =>
+                settings.BehaviorCollectionBudget = (int)HorizontalSlider_NewTemp(rect, settings.BehaviorCollectionBudget,
+                    600, 15000, false, "CombatAI_Behavior_CollectionBudget".Translate((settings.BehaviorCollectionBudget / 2500f).ToString("0.00")), 150));
+            collapsible.Label("CombatAI_Behavior_Exploration_Description".Translate());
+            collapsible.Lambda(26, rect =>
+                settings.BehaviorExploration = (int)HorizontalSlider_NewTemp(rect, settings.BehaviorExploration,
+                    0, 3, false, "CombatAI_Behavior_Exploration".Translate(settings.BehaviorExploration), 1));
+        }
+#endif
 
         private void FillCollapsible_FogOfWar(Listing_Collapsible collapsible)
         {
