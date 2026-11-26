@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BehaviorRegression")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+85cb1c623943a7ef8b7ad5d624b52de72b7d0e43")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4946fb2e6a2d819ccee5317a996bb8f019ab71c5")]
 [assembly: System.Reflection.AssemblyProductAttribute("BehaviorRegression")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BehaviorRegression")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
