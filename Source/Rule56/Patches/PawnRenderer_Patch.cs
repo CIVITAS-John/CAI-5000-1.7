@@ -73,25 +73,6 @@ namespace CombatAI.Patches
             return true;
         }
 
-        [HarmonyPatch(typeof(PawnRenderer), "GetBodyPos")]
-        private static class ColonyAnimalBodyPosition_Patch
-        {
-            private static void Postfix(PawnRenderer __instance, ref Vector3 __result)
-            {
-                if (!Finder.Settings.FogOfWar_Enabled) return;
-                var pawn = GetPawnSafe(__instance);
-                if (pawn is not { Spawned: true, IsColonyAnimal: true }) return;
-
-                // Pre-render runs on workers, so use the read-only component lookup.
-                var grid = pawn.Map?.GetComponent<MapComponent_FogGrid>();
-                if (grid?.IsFogged(__result.ToIntVec3()) == true)
-                {
-                    // The fog mesh sits at MapDataOverlay, above the normal pawn layers.
-                    __result.y = Mathf.Max(__result.y, AltitudeLayer.MetaOverlays.AltitudeFor());
-                }
-            }
-        }
-
         // Manual patcher: find and patch PawnRenderer.DrawPawn overloads
         public static void Patch()
         {
