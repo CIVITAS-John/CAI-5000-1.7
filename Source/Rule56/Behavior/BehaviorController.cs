@@ -229,6 +229,7 @@ namespace CombatAI.Behavior
             if (action == BehaviorAction.Collect) return BehaviorScavenging.Select(p, s);
             return null;
         }
+        // Validate the targets here. Mission deadlines belong to the behavior policy.
         private static bool SafeNeed(Pawn p, Job job)
         {
             if (job == null || job.def == JobDefOf.PredatorHunt) return false;
@@ -238,10 +239,6 @@ namespace CombatAI.Behavior
                 BehaviorSafety.Observed(p, target.Cell) && BehaviorSafety.SafePath(p, p.Position, target.Cell, 20);
             if (!Safe(job.targetA) || !Safe(job.targetB)) return false;
             if (job.targetQueueB != null) foreach (LocalTargetInfo target in job.targetQueueB) if (!Safe(target)) return false;
-            BehaviorState state = BehaviorAuthority.State(p);
-            int allowance = state?.CollectionActive == true ? Math.Min(state.CollectionDeadline - Find.TickManager.TicksGame, state.CollectionBudget - state.CollectionElapsed) : 600;
-            if (allowance < 60) return false;
-            job.expiryInterval = Math.Min(600, allowance); job.checkOverrideOnExpire = true;
             return true;
         }
         public static Job ThinkJob(Pawn p)
