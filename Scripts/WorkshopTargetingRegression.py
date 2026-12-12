@@ -20,11 +20,24 @@ def block(source, marker):
 
 harness = r'''
 using System;
+using System.Collections.Generic;
 using CombatAI;
 using CombatAI.Patches;
 using RimWorld;
+using UnityEngine;
 using Verse;
 using Verse.AI.Group;
+namespace UnityEngine {
+ public struct Vector2 {
+  public float x,y; public Vector2(float x,float y) { this.x=x;this.y=y; }
+  public float sqrMagnitude => x*x+y*y;
+  public static Vector2 zero => default;
+  public static Vector2 operator +(Vector2 a,Vector2 b) => new(a.x+b.x,a.y+b.y);
+  public static Vector2 operator /(Vector2 a,float b) => new(a.x/b,a.y/b);
+ }
+ public struct Vector3 { public float x,z; }
+ public static class Mathf { public static float Clamp01(float val) => Math.Clamp(val,0,1); }
+}
 namespace RimWorld {
  public class Faction { public bool PlayerSafe; }
  public class Building_TurretGun : Thing {
@@ -43,8 +56,18 @@ namespace Verse {
   public static IntVec3 Invalid => new IntVec3(-1,-1);
   public bool IsValid => x>=0 && z>=0;
   public bool InBounds(Map map) => IsValid && x<100 && z<100;
+  public int DistanceToSquared(IntVec3 cell) => (x-cell.x)*(x-cell.x)+(z-cell.z)*(z-cell.z);
+  public static IntVec3 operator +(IntVec3 a,IntVec3 b) => new(a.x+b.x,a.z+b.z);
+  public static IntVec3 operator -(IntVec3 a,IntVec3 b) => new(a.x-b.x,a.z-b.z);
+  public IntVec3(int x,int y,int z) : this(x,z) { }
  }
- public class Map { public bool Square=true,IsPlayerHome; public SightTracker Tracker=new SightTracker(); }
+ public class StaticConstructorOnStartupAttribute : Attribute { }
+ public struct CellIndices {
+  public int NumGridCells => 10000;
+  public int CellToIndex(IntVec3 cell) => cell.z*100+cell.x;
+  public IntVec3 IndexToCell(int index) => new(index%100,index/100);
+ }
+ public class Map { public bool Square=true,IsPlayerHome; public SightTracker Tracker=new SightTracker(); public CellIndices cellIndices; }
  public class Thing { public Map Map; public Faction Faction; public bool Spawned=true; public IntVec3 Position; }
  public class Pawn : Thing { public Lord Lord; public ThingComp_CombatAI Comp; }
  public struct LocalTargetInfo {
@@ -78,8 +101,51 @@ namespace CombatAI {
   public bool TryGetReader(Faction faction,out SightReader reader) { reader=faction==null?FactionlessReader:FactionReader; return reader!=null; }
   public class SightReader {
    public ulong Flags; public int Calls; public IntVec3 LastCell;
-   public ulong GetDynamicFriendlyFlags(IntVec3 cell) { Calls++; LastCell=cell; return Flags; }
+   public ITSignalGrid Grid;
+   public ulong GetDynamicFriendlyFlags(IntVec3 cell) { Calls++; LastCell=cell; return Grid?.GetDynamicFlagsAt(cell) ?? Flags; }
+   public ulong GetStaticEnemyFlags(IntVec3 cell) => 0;
+   public ulong GetStaticFriendlyFlags(IntVec3 cell) => 0;
   }
+ }
+ public static class Maths {
+  public static float Max(float a,float b) => Math.Max(a,b);
+  public static int Max(int a,int b) => Math.Max(a,b);
+  public static float Sqr(float a) => a*a;
+  public static float Sqrt_Fast(float value,int _) => MathF.Sqrt(value);
+ }
+ public enum MetaCombatAttribute { Free=1 }
+ enum AIEnvAgentState { visible,nearby }
+ class CellFlooder { public struct Node { public IntVec3 cell,parent; } }
+ class MapComponent_FogGrid {
+  public byte GetSightGlowBucket(IntVec3 cell,byte[] buckets) => 0;
+  public bool IsFogged(IntVec3 cell) => false;
+ }
+ class SightGrid {
+  const int SIGHT_GLOW_BUCKET_COUNT=16;
+  static readonly float[] sightGlowCoeffLut=BuildSightGlowCoeffLut();
+  SIGHT_GLOW_COEFF
+  SIGHT_GLOW_LUT
+  #pragma warning disable CS0649 // This fixture leaves the production fog and spotting state at its defaults.
+  SIGHT_STATE
+  #pragma warning restore CS0649
+  SIGHT_VISITOR
+  NEARBY_VISITOR
+  class IBucketableThing { public List<ISpotRecord> spottings=new(); }
+  struct ISpotRecord { public IntVec3 cell; public ulong flag; public int state; }
+  class RegionGrid { public void Set(IntVec3 cell) { } }
+  class FogGrid { public void Set(IntVec3 cell,float val) { } }
+  readonly RegionGrid grid_regions=new();
+  readonly FogGrid gridFog=new();
+  bool playerAlliance=false;
+  SightScanState sightScan;
+  public readonly ITSignalGrid grid;
+  public SightGrid(Map map) => grid=new ITSignalGrid(map);
+  public void BeginCast(bool unified,ulong flag) {
+   sightScan=new SightScanState { rSqr_sight=400, fogComp=new MapComponent_FogGrid(), useGlowAdaptiveRange=unified };
+   grid.Next(sightScan.pos,flag,0,0,MetaCombatAttribute.Free);
+  }
+  public void Visit(IntVec3 cell) => SetSightCell(cell,0,0,0);
+  public void VisitNearby(IntVec3 cell) => SetNearbyCell(new CellFlooder.Node { cell=cell,parent=sightScan.pos });
  }
 }
 namespace CombatAI.Patches {
@@ -173,6 +239,23 @@ class Program {
   Check(CanHit(verb,pawn.Position,At(12,8)),"target seen by an ally stays hittable from anywhere in range");
   reader.Flags=0;
 
+  var cast=new SightGrid(map);
+  reader.Grid=cast.grid;
+  cast.BeginCast(unified:true,flag:2);
+  cast.Visit(new IntVec3(7));
+  cast.Visit(new IntVec3(12));
+  cast.VisitNearby(new IntVec3(6,2));
+  Check(!CanHit(verb,pawn.Position,At(12,0)),"dark cell beyond the observer's sight cannot authorize shared fire");
+  Check(cast.grid.GetSignalStrengthAt(new IntVec3(6,2))>0 && !CanHit(verb,pawn.Position,At(6,2)),"nearby awareness remains available without granting shared fire");
+  Check(CanHit(verb,pawn.Position,At(7,0)),"a real allied sighting authorizes shared fire");
+  cast.BeginCast(unified:true,flag:4);
+  cast.VisitNearby(new IntVec3(7));
+  Check(cast.grid.GetDynamicFlagsAt(new IntVec3(7))==2,"nearby write neither erases real sight nor adds its observer's flag");
+  cast.BeginCast(unified:false,flag:8);
+  cast.VisitNearby(new IntVec3(8,2));
+  Check(cast.grid.GetDynamicFlagsAt(new IntVec3(8,2))==8,"legacy nearby flag behavior is unchanged");
+  reader.Grid=null;
+
   bool state;
   Verb_Patch.Vanilla.Prefix(verb,out state);
   Check(state,"vanilla cast prefix only tracks the caller and never cancels casts or burst shots");
@@ -206,13 +289,19 @@ class Program {
   turret.Mannable.ManningPawn.Lord.CurLordToil=new object(); Check(TurretPatch.Prefix(turret),"active attack lord state permits fire");
   turret.Mannable.ManningPawn.Lord=null; Check(TurretPatch.Prefix(turret),"no lord permits fire");
   turret.Mannable.ManningPawn=null; Check(TurretPatch.Prefix(turret),"unmanned turret does not trigger defend-base restriction");
-  Console.WriteLine("PASS: shared/own sight gate, factionless casters, hit checks for target and cast position finders, ability exemption, target argument forms, mode/map fallbacks, CE cancellation, defend-base turret exceptions");
+  Console.WriteLine("PASS: shared/own sight gate, darkness and nearby signals, factionless casters, hit checks for target and cast position finders, ability exemption, target argument forms, mode/map fallbacks, CE cancellation, defend-base turret exceptions");
  }
 }
 '''
 verb_source = (SOURCE / 'Patches/Verb_Patch.cs').read_text()
 utility_source = (SOURCE / 'SightUtility.cs').read_text(encoding='utf-8-sig')
+grid_source = (SOURCE / 'SightGrid.cs').read_text()
 replacements = {
+    'SIGHT_GLOW_COEFF': block(grid_source, 'internal static float GetSightGlowCoefficient('),
+    'SIGHT_GLOW_LUT': block(grid_source, 'private static float[] BuildSightGlowCoeffLut('),
+    'SIGHT_STATE': block(grid_source, 'private struct SightScanState'),
+    'SIGHT_VISITOR': block(grid_source, 'private void SetSightCell('),
+    'NEARBY_VISITOR': block(grid_source, 'private void SetNearbyCell('),
     'NEW_SIGHT_ACTIVE': next(line.strip() for line in utility_source.splitlines() if 'static bool NewSightSystemActive' in line),
     'GATE': block(verb_source, 'internal static bool ShouldBlockBySharedSightForVerb('),
     'CORE': block(verb_source, 'internal static bool IsOutsideSharedSight('),
@@ -228,6 +317,7 @@ for marker, value in replacements.items():
 with tempfile.TemporaryDirectory(prefix='cai-workshop-targeting-') as tmp:
     tmp = Path(tmp)
     (tmp / 'Harness.cs').write_text(harness)
+    (tmp / 'ITSignalGrid.cs').write_text((SOURCE / 'ITSignalGrid.cs').read_text(encoding='utf-8-sig'))
     (tmp / 'Regression.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>')
     env = dict(os.environ, DOTNET_CLI_HOME=str(tmp), DOTNET_NOLOGO='1', DOTNET_SKIP_FIRST_TIME_EXPERIENCE='1', DOTNET_CLI_TELEMETRY_OPTOUT='1')
     subprocess.run(['dotnet', 'run', '--project', str(tmp / 'Regression.csproj'), '--verbosity', 'quiet'], check=True, env=env)

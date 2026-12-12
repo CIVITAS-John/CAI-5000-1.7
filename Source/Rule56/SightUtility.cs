@@ -138,7 +138,12 @@ namespace CombatAI
             SightGrid.ISightRadius result = new SightGrid.ISightRadius();
             if (NewSightSystemActive)
             {
-                float radius = Mathf.Max(GetFogRadius(pawn, Finder.Settings.NewSightSystem_BaseRadius), GetMinimumSightRadiusForDefeatSensitiveMap(pawn));
+                float baseRadius = Finder.Settings.NewSightSystem_BaseRadius;
+                if (!pawn.Downed && CombatAI_StatDefOf.CombatAI_SightRangeOffset is StatDef offset)
+                {
+                    baseRadius += pawn.GetStatValue(offset);
+                }
+                float radius = Mathf.Max(GetFogRadius(pawn, baseRadius), GetMinimumSightRadiusForDefeatSensitiveMap(pawn));
                 result.sight = Mathf.CeilToInt(Mathf.Max(radius, 3f));
                 result.scan = result.sight;
                 ApplyDownedSightPenalty(pawn, ref result);

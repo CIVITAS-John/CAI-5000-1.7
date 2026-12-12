@@ -21,7 +21,15 @@ Advanced combat AI mod for RimWorld. Includes extremely fast fog of war system.
 ---
 
 ## Technical Details And Features
-TODO
+To give a weapon or piece of apparel a unified sight bonus, add this to its `ThingDef`:
+
+```xml
+<equippedStatOffsets>
+  <CombatAI_SightRangeOffset>6</CombatAI_SightRangeOffset>
+</equippedStatOffsets>
+```
+
+Bonuses from worn apparel and the primary weapon stack. They add to the pawn's base sight radius before health, rest, and lighting adjust it. For example, +6 raises the default radius from 30 to 36 cells in full light for a healthy, rested pawn. The bonus affects unified sight, enemy scans, and fog reveal without changing the weapon's firing range.
 
 ## Development Quick Start
 TODO

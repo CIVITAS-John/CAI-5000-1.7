@@ -79,6 +79,16 @@ namespace CombatAI
         }
         public void Set(int index, float signalStrength, Vector2 dir)
         {
+            Set(index, signalStrength, dir, recordSight: true);
+        }
+
+        internal void Set(IntVec3 cell, float signalStrength, Vector2 dir, bool recordSight)
+        {
+            Set(indices.CellToIndex(cell), signalStrength, dir, recordSight);
+        }
+
+        private void Set(int index, float signalStrength, Vector2 dir, bool recordSight)
+        {
             if (index >= 0 && index < NumGridCells)
             {
                 IFieldInfo info = cells[index];
@@ -102,7 +112,10 @@ namespace CombatAI
                         cells_sharp[index].value        =  Maths.Max(curSharp, cells_sharp[index].value);
                         cells_blunt[index].value        =  Maths.Max(curBlunt, cells_blunt[index].value);
                         cells_aiming[index].value       += curAimAvailablity;
-                        cells_dynamicFlags[index].value |= curFlags;
+                        if (recordSight)
+                        {
+                            cells_dynamicFlags[index].value |= curFlags;
+                        }
                     }
                     else
                     {
@@ -127,7 +140,7 @@ namespace CombatAI
 	                        cells_dist[index].ReSet(new Vector2(1000, 1000), expired);
                         }
                         cells_staticFlags[index].ReSet(0, expired);
-                        cells_dynamicFlags[index].ReSet(curFlags, expired);
+                        cells_dynamicFlags[index].ReSet(recordSight ? curFlags : 0ul, expired);
                         cells_meta[index].ReSet(curMeta, expired);
                         cells_sharp[index].ReSet(curSharp, expired);
                         cells_blunt[index].ReSet(curBlunt, expired);

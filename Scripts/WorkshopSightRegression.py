@@ -79,13 +79,15 @@ namespace Verse {
  public class GlowGrid { public float Value; public int Calls;public float GroundGlowAt(IntVec3 c) { Calls++; return Value; } }
  public class FogGrid { public int Calls; public bool IsFogged(int i) { Calls++; return true; } }
  public struct CellIndices { public int NumGridCells;public int CellToIndex(IntVec3 c) { return c.z*12+c.x; } }
- public class StatDef { }
  public static class DefDatabase<T> where T:class {
   public static readonly Dictionary<string,T> Values=new Dictionary<string,T>();
   public static T GetNamedSilentFail(string n) { T v; return Values.TryGetValue(n,out v)?v:null; }
  }
 }
 namespace RimWorld {
+ public class StatDef { }
+ public class DefOfAttribute : Attribute { }
+ public static class DefOfHelper { public static void EnsureInitializedInCtor(Type type) { } }
  public class Faction { public static readonly Faction OfPlayer=new Faction();public bool Safe=true;
   public bool IsPlayerSafe() { return Safe; }public bool HostileTo(Faction f) { return !Safe; } }
  public class Building_Turret:Thing { public Verb AttackVerb=new Verb(); }
@@ -229,7 +231,24 @@ class Program {
   var nightSeer=new Pawn{Map=seer.Map};nightSeer.Stats[night]=1;
   Check(SightUtility.CanSeeCell(nightSeer,origin,new IntVec3(29,0,0)),"night vision restores own sight in darkness");
   Near(SightUtility.GetLitSightRadius(new Pawn(),origin,origin),30,"no fog component leaves sight unscaled");
-  Console.WriteLine("PASS: legacy/unified ranges, mode cache invalidation, downed/encounter sight, legacy downed/sleep fog, night vision caching, lit own sight, lighting snapshots, shot cooldown and fog guards");
+
+  var gearOffset = CombatAI_StatDefOf.CombatAI_SightRangeOffset = new StatDef();
+  var equipped = new Pawn{Map=seer.Map};
+  var unequipped = SightUtility.GetSightRadius(equipped);
+  equipped.Stats[gearOffset]=6;
+  var boosted = SightUtility.GetSightRadius(equipped);
+  Check(boosted.sight==36 && boosted.scan==36 && boosted.fog==36,"gear increases all unified radii");
+  Check(!SightUtility.CanSeeCell(seer,origin,new IntVec3(16,0,0)) && SightUtility.CanSeeCell(equipped,origin,new IntVec3(16,0,0)),"equipment extends targeting range while darkness still applies");
+  equipped.health.capacities.Sight=.5f;
+  Near(SightUtility.GetSightRadius(equipped).sight,15,"sight impairment also scales the equipment bonus");
+  equipped.Downed=true;
+  Near(SightUtility.GetSightRadius(equipped).sight,2,"equipment does not bypass the downed limit");
+  equipped.Downed=false;equipped.health.capacities.Sight=1;
+  settings.NewSightSystem_Enabled=false;
+  Check(SightUtility.GetSightRadius(equipped).sight==legacy.sight,"legacy sight ignores equipment offset");
+  settings.NewSightSystem_Enabled=true;equipped.Stats.Remove(gearOffset);GenTicks.TicksGame+=45;
+  Near(SightUtility.GetSightRadius_Fast(equipped),unequipped.sight,"removing equipment expires the cached bonus");
+  Console.WriteLine("PASS: legacy/unified ranges, equipment offsets, mode cache invalidation, downed/encounter sight, legacy downed/sleep fog, night vision caching, lit own sight, lighting snapshots, shot cooldown and fog guards");
  }
 }
 '''
@@ -257,7 +276,7 @@ def main():
         (directory / "SightUtility.cs").write_text(utility)
         (directory / "Harness.cs").write_text(harness)
         exe = directory / "Regression.exe"
-        subprocess.run(["mcs", "-warn:0", "-out:" + str(exe), str(directory / "Harness.cs"), str(directory / "SightUtility.cs")], check=True)
+        subprocess.run(["mcs", "-warn:0", "-out:" + str(exe), str(directory / "Harness.cs"), str(directory / "SightUtility.cs"), str(ROOT / "DefOfs/CombatAI_StatDefOf.cs")], check=True)
         subprocess.run(["mono", str(exe)], check=True)
 
 

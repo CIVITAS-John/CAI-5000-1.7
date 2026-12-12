@@ -465,7 +465,7 @@ namespace CombatAI
 				}
 				else if (d2 < 360)
 				{
-					grid.Set(cell, 0, new Vector2(cell.x - sightScan.pos.x, cell.z - sightScan.pos.z));
+					grid.Set(cell, 0, new Vector2(cell.x - sightScan.pos.x, cell.z - sightScan.pos.z), recordSight: !sightScan.useGlowAdaptiveRange);
 					grid_regions.Set(cell);
 				}
 			}
@@ -506,7 +506,8 @@ namespace CombatAI
 		{
 			if (!grid.IsSet(node.cell))
 			{
-				grid.Set(node.cell, 0.198f, new Vector2(node.cell.x - node.parent.x, node.cell.z - node.parent.z));
+				// Nearby awareness is useful for AI reactions but is not shared vision.
+				grid.Set(node.cell, 0.198f, new Vector2(node.cell.x - node.parent.x, node.cell.z - node.parent.z), recordSight: !sightScan.useGlowAdaptiveRange);
 				grid_regions.Set(node.cell);
 			}
 			if (sightScan.scanForEnemies)
@@ -698,7 +699,8 @@ namespace CombatAI
 				}
 				grid.Set(origin, 1.0f, new Vector2(origin.x - pos.x, origin.z - pos.z));
 				grid.Set(pos, 1.0f, new Vector2(origin.x - pos.x, origin.z - pos.z));
-				grid.Next(pos, item.thing.GetThingFlags(), 0, 0, item.cachedDamage.attributes);
+				// Predicted occupancy provides a static flag for scans, not a shared sighting.
+				grid.Next(pos, unifiedSight ? 0ul : item.thing.GetThingFlags(), 0, 0, item.cachedDamage.attributes);
 				grid.Set(flagPos, item.Pawn == null || !item.Pawn.Downed ? item.thing.GetThingFlags() : 0);
 				if (scanForEnemies)
 				{
