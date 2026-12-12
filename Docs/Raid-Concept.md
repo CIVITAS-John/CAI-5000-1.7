@@ -1,6 +1,6 @@
 # A raid you can see coming
 
-**Concept for review** · [Decision log, Q1–Q36](Design-Decisions.md)
+**Concept for review** · [Second pass: decision diagrams](Raid-Logic.md) · [Decision log, Q1–Q36](Design-Decisions.md)
 
 The colony is ready. Everyone is in position. **What can the raiders do that makes the player reconsider?**
 

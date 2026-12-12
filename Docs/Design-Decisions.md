@@ -1,6 +1,6 @@
 # Enemy behavior redesign — decision log
 
-Status: Rounds 1–7 recorded. [Conceptual design](Raid-Concept.md) awaiting review. No staged plans approved.
+Status: Rounds 1–7 recorded. [Concept](Raid-Concept.md) and [second pass: decision diagrams](Raid-Logic.md) awaiting review. No staged plans approved.
 
 **Priority clarified in round 2:** “raiders have too little tactics and rely on the 'suddenness' to create any interesting gameplay. we should try to make them stronger/bolder BUT not always sudden.” Judge the redesign first by what the opponents do as a group. Personality is secondary.
 
@@ -82,6 +82,10 @@ Status: Rounds 1–7 recorded. [Conceptual design](Raid-Concept.md) awaiting rev
 | Q34 | Q30 | If the merged force is still too weak, consider one smaller worthwhile goal while fit. Hunger, serious losses or forced retreat can end the attempt immediately. |
 | Q35 | Q25, Q29 | “Don't be too greedy.” Scale a modest success threshold to purpose and raid size. Count goods actually secured. Successful groups can leave separately while the rest reassess. A personal grab does not end an assault. |
 | Q36 | Q16, Q23, Q28, Q29, Q33 | Review the conceptual design first. Defer staging and implementation. No stage order selected. |
+
+## Diagram review — proposals, not decisions
+
+The [second design pass](Raid-Logic.md) illustrates how Q1–Q36 could work together. Four proposed rules remain open: end support when its purpose expires (P1), limit preparation to organizing and local actions (P2), select jobs before assigning people (P3), and divide a single modest haul target among collecting groups (P4). No new interview answers are implied.
 
 ## Lookup for Q32 — findings, not decisions
 
