@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Exact def names keep optional mods optional. Add to existing lists without replacing their stats. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[not(equippedStatOffsets) and (
+      defName="Gun_SniperRifle" or defName="Apparel_Gunlink" or defName="VAE_Headgear_Glasses" or
+      defName="Apparel_ArmorHelmetCataphract" or defName="Apparel_ArmorHelmetCataphractPrestige" or
+      defName="AM_AK68A" or defName="AM_ASVAL" or defName="AM_DTMDR" or defName="AM_Hunter" or
+      defName="AM_M42U" or defName="AM_M4C" or defName="AM_M700A" or
+      defName="AM_MCX" or defName="AM_MCXC" or defName="AM_MK18M" or
+      defName="AM_NightVisionHelmet" or defName="AM_PKM" or defName="AM_R11A" or
+      defName="AM_Spear68A" or defName="AM_Spear68C" or defName="AM_SR25A" or
+      defName="AM_STMC" or defName="AM_TKB68A" or defName="AM_VSS" or
+      defName="VAE_Headgear_HeavyMarineHelmet" or defName="VAE_Headgear_RoyalSiegeHelmet" or
+      defName="VFES_Gun_HuntingRifle" or defName="VWE_Gun_MarksmanRifle" or defName="VWE_Gun_BullpupDMR" or
+      defName="VWE_Gun_AntiMaterialRifle" or defName="VWE_Gun_ChargeSniperRifle" or
+      defName="VWEFT_Gun_RollingBlockRifle" or defName="VWEFT_Gun_SalvagedLaserHuntingRifle" or
+      defName="VWEL_Gun_SalvagedLaserSniperRifle" or defName="VWEL_Gun_LaserSniperRifle"
+    )]</xpath>
+    <value><equippedStatOffsets /></value>
+  </Operation>
+
+  <!-- Correction glasses and the visual systems in cataphract and siegebreaker helmets. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="VAE_Headgear_Glasses" or defName="Apparel_ArmorHelmetCataphract" or
+      defName="Apparel_ArmorHelmetCataphractPrestige" or
+      defName="VAE_Headgear_HeavyMarineHelmet" or defName="VAE_Headgear_RoyalSiegeHelmet"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>2</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <!-- Short and medium range rifles with scopes or sight magnifiers visible on their sprites. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="AM_AK68A" or defName="AM_ASVAL" or defName="AM_DTMDR" or defName="AM_MCX" or
+      defName="AM_MCXC" or defName="AM_Spear68C" or defName="AM_TKB68A"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>2</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <!-- Compact optics and the gunlink. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="AM_Hunter" or defName="AM_M42U" or defName="AM_PKM" or defName="AM_Spear68A" or defName="AM_SR25A" or
+      defName="AM_STMC" or defName="AM_VSS" or defName="Apparel_Gunlink"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>3</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <!-- Marksman and scoped hunting rifles. Unique variants inherit their base rifle's bonus. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="AM_R11A" or defName="VFES_Gun_HuntingRifle" or defName="VWE_Gun_MarksmanRifle" or
+      defName="VWE_Gun_BullpupDMR" or defName="VWEFT_Gun_RollingBlockRifle" or defName="VWEFT_Gun_SalvagedLaserHuntingRifle"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>5</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="Gun_SniperRifle" or defName="AM_M700A" or defName="AM_MK18M" or defName="VWEL_Gun_SalvagedLaserSniperRifle"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>6</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="VWE_Gun_AntiMaterialRifle" or defName="VWE_Gun_ChargeSniperRifle" or defName="VWEL_Gun_LaserSniperRifle"
+    ]/equippedStatOffsets[not(CombatAI_SightRangeOffset)]</xpath>
+    <value><CombatAI_SightRangeOffset>8</CombatAI_SightRangeOffset></value>
+  </Operation>
+
+  <!-- The flashlight on the low visibility rifle gives a modest boost in darkness. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[defName="AM_M42U"]/equippedStatOffsets[not(CombatAI_NightSightPenaltyReduction)]</xpath>
+    <value><CombatAI_NightSightPenaltyReduction>0.15</CombatAI_NightSightPenaltyReduction></value>
+  </Operation>
+
+  <!-- Gunlink sensors and the siegebreaker helmets' omni-spectrum cameras. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[
+      defName="Apparel_Gunlink" or defName="VAE_Headgear_HeavyMarineHelmet" or defName="VAE_Headgear_RoyalSiegeHelmet"
+    ]/equippedStatOffsets[not(CombatAI_NightSightPenaltyReduction)]</xpath>
+    <value><CombatAI_NightSightPenaltyReduction>0.40</CombatAI_NightSightPenaltyReduction></value>
+  </Operation>
+
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[defName="AM_NightVisionHelmet"]/equippedStatOffsets[not(CombatAI_NightSightPenaltyReduction)]</xpath>
+    <value><CombatAI_NightSightPenaltyReduction>0.55</CombatAI_NightSightPenaltyReduction></value>
+  </Operation>
+
+  <!-- The short assault rifle has a thermal imaging sight. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[defName="AM_M4C"]/equippedStatOffsets[not(CombatAI_NightSightPenaltyReduction)]</xpath>
+    <value><CombatAI_NightSightPenaltyReduction>0.65</CombatAI_NightSightPenaltyReduction></value>
+  </Operation>
+</Patch>

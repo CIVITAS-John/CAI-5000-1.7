@@ -31,5 +31,17 @@ To give a weapon or piece of apparel a unified sight bonus, add this to its `Thi
 
 Bonuses from worn apparel and the primary weapon stack. They add to the pawn's base sight radius before health, rest, and lighting adjust it. For example, +6 raises the default radius from 30 to 36 cells in full light for a healthy, rested pawn. The bonus affects unified sight, enemy scans, and fog reveal without changing the weapon's firing range.
 
+For gear that only helps in low light, use this offset instead:
+
+```xml
+<equippedStatOffsets>
+  <CombatAI_NightSightPenaltyReduction>0.5</CombatAI_NightSightPenaltyReduction>
+</equippedStatOffsets>
+```
+
+This removes half the darkness penalty left after other night vision. For a pawn with a 30-cell radius in full light and 15 cells in total darkness, this brings the dark radius to 22.5 cells and leaves the full light radius at 30. Offsets from apparel and the primary weapon add together, up to `1.0`, which removes the remaining darkness penalty entirely.
+
+The [1.7 equipment patch](1.7/Patches/UnifiedSightEquipment.xml) covers the vanilla sniper rifle, Royalty's gunlink and cataphract helmets, correction glasses from Vanilla Apparel Expanded, and siegebreaker helmets from Vanilla Armour Expanded. It also covers selected scoped rifles and low light gear from Ancient Urban Ruins, Vanilla Factions Expanded - Settlers, and Vanilla Weapons Expanded (including Frontier, Laser, and Quickdraw). These mods are optional; the patch skips gear that isn't present.
+
 ## Development Quick Start
 TODO

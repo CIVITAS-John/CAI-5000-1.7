@@ -248,7 +248,26 @@ class Program {
   Check(SightUtility.GetSightRadius(equipped).sight==legacy.sight,"legacy sight ignores equipment offset");
   settings.NewSightSystem_Enabled=true;equipped.Stats.Remove(gearOffset);GenTicks.TicksGame+=45;
   Near(SightUtility.GetSightRadius_Fast(equipped),unequipped.sight,"removing equipment expires the cached bonus");
-  Console.WriteLine("PASS: legacy/unified ranges, equipment offsets, mode cache invalidation, downed/encounter sight, legacy downed/sleep fog, night vision caching, lit own sight, lighting snapshots, shot cooldown and fog guards");
+
+  var gearNight = CombatAI_StatDefOf.CombatAI_NightSightPenaltyReduction = new StatDef();
+  equipped.Stats[gearNight]=.5f;
+  GenTicks.TicksGame+=45;
+  var nightRadius=SightUtility.GetSightRadius(equipped);
+  Check(nightRadius.sight==30 && nightRadius.scan==30 && nightRadius.fog==30,"night gear leaves base sight, scan and fog unchanged");
+  Near(SightUtility.GetLitSightRadius(equipped,origin,origin),22.5f,"night gear removes half the darkness penalty");
+  Check(SightUtility.CanSeeCell(equipped,origin,new IntVec3(22,0,0)) && !SightUtility.CanSeeCell(equipped,origin,new IntVec3(23,0,0)),"targeting uses the boosted low light radius");
+  equipped.Stats[night]=.6f;
+  Near(SightUtility.GetNightVisionLutReduction(equipped),.8f,"night gear removes half the penalty remaining after other night vision");
+  equipped.Stats[gearNight]=1.5f;
+  GenTicks.TicksGame+=45;
+  Near(SightUtility.GetLitSightRadius(equipped,origin,origin),30,"stacked night gear cannot extend sight beyond its full light radius");
+  equipped.Stats.Remove(night);equipped.Stats[gearNight]=.5f;GenTicks.TicksGame+=45;
+  litFog.map.glowGrid.Value=1;
+  litFog.Refresh();
+  Near(SightUtility.GetLitSightRadius(equipped,origin,origin),30,"night gear has no effect in full light");
+  settings.NewSightSystem_Enabled=false;
+  Near(SightUtility.GetSightRadius(equipped).nightVisionReduction,0,"legacy mode ignores night gear");
+  Console.WriteLine("PASS: legacy/unified ranges, equipment offsets, low light gear, mode cache invalidation, downed/encounter sight, legacy downed/sleep fog, night vision caching, lit own sight, lighting snapshots, shot cooldown and fog guards");
  }
 }
 '''

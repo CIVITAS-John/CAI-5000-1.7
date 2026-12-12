@@ -11,6 +11,18 @@
       <toStringStyle>FloatOne</toStringStyle>
     </StatDef>
 
+    <StatDef>
+      <defName>CombatAI_NightSightPenaltyReduction</defName>
+      <label>unified darkness penalty reduction</label>
+      <description>Fraction of the remaining sight penalty from low light that this pawn ignores when CAI's unified sight is enabled. Does not increase sight in full light.</description>
+      <category>PawnCombat</category>
+      <defaultBaseValue>0</defaultBaseValue>
+      <minValue>0</minValue>
+      <maxValue>1</maxValue>
+      <hideAtValue>0</hideAtValue>
+      <toStringStyle>PercentZero</toStringStyle>
+    </StatDef>
+
     <!-- <StatDef>
       <defName>CombatAI_AggroMul</defName>    
       <label>Aggressiveness multiplier</label>

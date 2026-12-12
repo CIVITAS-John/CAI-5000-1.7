@@ -281,7 +281,10 @@ namespace CombatAI
                 efficiency = Mathf.Max(efficiency, pawn.GetStatValue(cachedNightVisionEfficiencyStat));
             if (cachedNightVisionEfficiencyApparelStat != null)
                 efficiency = Mathf.Max(efficiency, pawn.GetStatValue(cachedNightVisionEfficiencyApparelStat));
-            return Mathf.Clamp01(efficiency);
+
+            float gearReduction = CombatAI_StatDefOf.CombatAI_NightSightPenaltyReduction is StatDef gearStat ? pawn.GetStatValue(gearStat) : 0f;
+            // The gear bonus removes a fraction of the penalty left after other night vision.
+            return Mathf.Lerp(Mathf.Clamp01(efficiency), 1f, gearReduction);
         }
 
         private static float GetMinimumSightRadiusForDefeatSensitiveMap(Pawn pawn)
